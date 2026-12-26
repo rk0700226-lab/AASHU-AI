@@ -1,97 +1,98 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Aashu AI</title>
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#090d18;color:white;
- font-family:Arial,sans-serif;
-}
-header{
- padding:22px;text-align:center;
- background:#111a2d;
- border-bottom:1px solid #263653;
-}
-h1{color:#60c9ff;margin:5px}
-main{max-width:600px;margin:auto;padding:18px}
-#chat{
- height:55vh;overflow:auto;
- background:#111827;border-radius:15px;
- padding:14px;margin-bottom:15px;
-}
-.msg{
- padding:12px;margin:10px 0;
- border-radius:12px;line-height:1.5;
-}
-.user{background:#164e63;text-align:right}
-.ai{background:#253047}
-.controls{display:flex;gap:8px}
-input{
- flex:1;min-width:0;padding:14px;
- border:0;border-radius:10px;
-}
-button{
- border:0;border-radius:10px;
- padding:13px;background:#168bd1;
- color:white;font-weight:bold;
-}
-#mic{width:100%;margin-top:12px;background:#087d70}
-#status{text-align:center;color:#9ca3af;margin:12px}
+body{margin:0;background:#101522;color:white;font-family:Arial;padding:20px}
+h1{text-align:center;color:#70d6ff}
+#chat{height:65vh;overflow:auto;background:#1b2638;padding:12px;border-radius:12px}
+.msg{padding:12px;margin:10px 0;border-radius:10px;white-space:pre-wrap}
+.user{background:#245b80;text-align:right}
+.ai{background:#303d52}
+.controls{display:flex;gap:8px;margin-top:12px}
+input{flex:1;min-width:0;padding:13px;border-radius:10px;border:0}
+button{padding:12px;border:0;border-radius:10px;background:#70d6ff;color:#101522;font-weight:bold}
 </style>
 </head>
 <body>
-<header>
-<h1>✦ AASHU AI</h1>
-<p>Your Personal AI Assistant</p>
-</header>
-<main>
+<h1>🤖 Aashu AI</h1>
 <div id="chat">
-<div class="msg ai">नमस्ते! मैं Aashu AI हूँ। आप मुझसे क्या पूछना चाहते हैं?</div>
+<div class="msg ai">नमस्ते! मैं Aashu AI हूँ। मुझसे कुछ भी पूछिए।</div>
 </div>
 <div class="controls">
-<input id="question" placeholder="यहाँ अपना मैसेज लिखें...">
-<button onclick="send()">Send</button>
+<input id="message" placeholder="अपना सवाल लिखें...">
+<button onclick="sendMessage()">भेजें</button>
+<button onclick="startVoice()">🎤</button>
 </div>
-<button id="mic" onclick="listen()">🎙️ बोलकर पूछें</button>
-<div id="status">Aashu AI तैयार है</div>
-</main>
 <script>
-const chat=document.getElementById('chat');
-function add(text,type){
- let d=document.createElement('div');
- d.className='msg '+type;
- d.textContent=text;
- chat.appendChild(d);
+const BACKEND_URL = "YOUR_RENDER_URL";
+const chat = document.getElementById("chat");
+
+function addMessage(text,type){
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=text;
+ chat.appendChild(div);
  chat.scrollTop=chat.scrollHeight;
 }
-function send(){
- let input=document.getElementById('question');
- let q=input.value.trim();
- if(!q)return;
- add(q,'user');
- input.value='';
- add('आपका संदेश मिल गया। मेरा AI Brain अगले स्टेप में जोड़ा जाएगा।','ai');
-}
-function listen(){
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Speech){
- document.getElementById('status').textContent='Voice Recognition उपलब्ध नहीं है।';
- return;
+
+async function sendMessage(){
+ const input=document.getElementById("message");
+ const message=input.value.trim();
+ if(!message)return;
+ input.value="";
+ addMessage(message,"user");
+ const loading=document.createElement("div");
+ loading.className="msg ai";
+ loading.textContent="Aashu सोच रहा है...";
+ chat.appendChild(loading);
+ try{
+  const response=await fetch(BACKEND_URL+"/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message})
+  });
+  const data=await response.json();
+  loading.remove();
+  if(!response.ok) throw new Error(data.error||"Server error");
+  const reply=data.reply||"जवाब नहीं मिला";
+  addMessage(reply,"ai");
+  speak(reply);
+ }catch(error){
+  loading.textContent="माफ कीजिए, कनेक्शन में समस्या है: "+error.message;
  }
- const r=new Speech();
- r.lang='hi-IN';
- r.onstart=()=>document.getElementById('status').textContent='सुन रहा हूँ...';
- r.onresult=e=>{
- document.getElementById('question').value=e.results[0][0].transcript;
- send();
- };
- r.onerror=()=>document.getElementById('status').textContent='Voice में समस्या आई।';
- r.onend=()=>document.getElementById('status').textContent='तैयार हूँ';
- r.start();
 }
+
+function speak(text){
+ if("speechSynthesis" in window){
+  speechSynthesis.cancel();
+  const voice=new SpeechSynthesisUtterance(text);
+  voice.lang="hi-IN";
+  speechSynthesis.speak(voice);
+ }
+}
+
+function startVoice(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  addMessage("इस डिवाइस में Voice Recognition उपलब्ध नहीं है।","ai");
+  return;
+ }
+ const recognition=new SpeechRecognition();
+ recognition.lang="hi-IN";
+ recognition.onresult=(event)=>{
+  document.getElementById("message").value=event.results[0][0].transcript;
+  sendMessage();
+ };
+ recognition.onerror=()=>addMessage("माइक्रोफोन में समस्या है।","ai");
+ recognition.start();
+}
+document.getElementById("message").addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendMessage();
+});
 </script>
 </body>
 </html>
